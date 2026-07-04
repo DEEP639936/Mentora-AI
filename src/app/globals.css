@@ -1,0 +1,462 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  /* Feature accent colors */
+  --color-mcq-amber: var(--mcq-amber);
+  --color-flashcard-rose: var(--flashcard-rose);
+  --color-mindmap-emerald: var(--mindmap-emerald);
+  --color-code-teal: var(--code-teal);
+  --color-summarize-violet: var(--summarize-violet);
+  --color-url-cyan: var(--url-cyan);
+  /* Gold accent for premium highlights */
+  --color-gold: var(--gold);
+}
+
+:root {
+  --radius: 0.75rem;
+  /* ── Royal Amethyst Light ── 
+     Palette inspired by the Mentora AI logo:
+     Purple (#3b3bb5) → Violet (#4466dd) → Cyan (#2299bb)
+     with accent nodes of Indigo (#6b7bff) → Magenta (#aa55dd) */
+  --background: oklch(0.975 0.008 280);
+  --foreground: oklch(0.14 0.05 280);
+  --card: oklch(0.992 0.004 280);
+  --card-foreground: oklch(0.14 0.05 280);
+  --popover: oklch(0.992 0.004 280);
+  --popover-foreground: oklch(0.14 0.05 280);
+  --primary: oklch(0.42 0.28 280);
+  --primary-foreground: oklch(0.98 0.005 280);
+  --secondary: oklch(0.935 0.035 280);
+  --secondary-foreground: oklch(0.20 0.07 280);
+  --muted: oklch(0.95 0.018 280);
+  --muted-foreground: oklch(0.45 0.03 280);
+  --accent: oklch(0.915 0.055 280);
+  --accent-foreground: oklch(0.20 0.07 280);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.895 0.03 280);
+  --input: oklch(0.895 0.03 280);
+  --ring: oklch(0.42 0.28 280);
+  /* Chart colors - richer and more vibrant */
+  --chart-1: oklch(0.42 0.28 280);
+  --chart-2: oklch(0.68 0.19 55);
+  --chart-3: oklch(0.58 0.26 330);
+  --chart-4: oklch(0.55 0.20 160);
+  --chart-5: oklch(0.58 0.20 200);
+  /* Sidebar - subtly tinted */
+  --sidebar: oklch(0.968 0.025 280);
+  --sidebar-foreground: oklch(0.14 0.05 280);
+  --sidebar-primary: oklch(0.42 0.28 280);
+  --sidebar-primary-foreground: oklch(0.98 0.005 280);
+  --sidebar-accent: oklch(0.915 0.055 280);
+  --sidebar-accent-foreground: oklch(0.20 0.07 280);
+  --sidebar-border: oklch(0.895 0.03 280);
+  --sidebar-ring: oklch(0.42 0.28 280);
+  /* Feature accent colors - vibrant and distinct, matching logo palette */
+  --mcq-amber: oklch(0.78 0.18 65);
+  --flashcard-rose: oklch(0.63 0.26 340);
+  --mindmap-emerald: oklch(0.60 0.20 160);
+  --code-teal: oklch(0.55 0.18 235);
+  --summarize-violet: oklch(0.52 0.26 300);
+  --url-cyan: oklch(0.63 0.19 200);
+  /* Gold accent for premium highlights */
+  --gold: oklch(0.78 0.16 78);
+}
+
+.dark {
+  /* ── Royal Amethyst Dark ──
+     Deep, rich dark mode with enhanced chroma for vibrancy
+     Background has subtle purple undertone like a night sky with aurora hints */
+  --background: oklch(0.09 0.04 280);
+  --foreground: oklch(0.965 0.012 280);
+  --card: oklch(0.14 0.05 280);
+  --card-foreground: oklch(0.965 0.012 280);
+  --popover: oklch(0.14 0.05 280);
+  --popover-foreground: oklch(0.965 0.012 280);
+  --primary: oklch(0.74 0.24 280);
+  --primary-foreground: oklch(0.09 0.04 280);
+  --secondary: oklch(0.19 0.045 280);
+  --secondary-foreground: oklch(0.92 0.018 280);
+  --muted: oklch(0.19 0.03 280);
+  --muted-foreground: oklch(0.60 0.03 280);
+  --accent: oklch(0.19 0.06 280);
+  --accent-foreground: oklch(0.92 0.018 280);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(0.24 0.045 280);
+  --input: oklch(0.24 0.045 280);
+  --ring: oklch(0.74 0.24 280);
+  /* Chart colors - bright and vivid in dark mode */
+  --chart-1: oklch(0.74 0.24 280);
+  --chart-2: oklch(0.78 0.17 55);
+  --chart-3: oklch(0.72 0.24 330);
+  --chart-4: oklch(0.68 0.20 160);
+  --chart-5: oklch(0.72 0.18 200);
+  /* Sidebar - deeper purple for elegant contrast */
+  --sidebar: oklch(0.11 0.05 280);
+  --sidebar-foreground: oklch(0.965 0.012 280);
+  --sidebar-primary: oklch(0.74 0.24 280);
+  --sidebar-primary-foreground: oklch(0.09 0.04 280);
+  --sidebar-accent: oklch(0.19 0.06 280);
+  --sidebar-accent-foreground: oklch(0.92 0.018 280);
+  --sidebar-border: oklch(0.24 0.045 280);
+  --sidebar-ring: oklch(0.74 0.24 280);
+  /* Feature accent colors - boosted for dark mode visibility */
+  --mcq-amber: oklch(0.82 0.18 65);
+  --flashcard-rose: oklch(0.72 0.26 340);
+  --mindmap-emerald: oklch(0.65 0.20 160);
+  --code-teal: oklch(0.72 0.18 235);
+  --summarize-violet: oklch(0.72 0.26 300);
+  --url-cyan: oklch(0.72 0.19 200);
+  --gold: oklch(0.82 0.16 78);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* ── Premium animation keyframes ── */
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+@keyframes gradient-shift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes slide-up-fade {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes counter-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-360deg); }
+}
+
+@keyframes aurora {
+  0% { background-position: 0% 50%; }
+  25% { background-position: 50% 100%; }
+  50% { background-position: 100% 50%; }
+  75% { background-position: 50% 0%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes morph {
+  0%, 100% { border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%; }
+  25% { border-radius: 30% 60% 70% 40% / 50% 60% 30% 60%; }
+  50% { border-radius: 50% 60% 30% 60% / 30% 60% 70% 40%; }
+  75% { border-radius: 60% 30% 60% 40% / 60% 40% 30% 60%; }
+}
+
+@keyframes glow-pulse {
+  0%, 100% { box-shadow: 0 0 20px oklch(0.42 0.28 280 / 0.2), 0 0 60px oklch(0.42 0.28 280 / 0.1); }
+  50% { box-shadow: 0 0 30px oklch(0.42 0.28 280 / 0.35), 0 0 80px oklch(0.42 0.28 280 / 0.15); }
+}
+
+/* ── Glassmorphism ── */
+.glass {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.glass-strong {
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.dark .glass {
+  background: rgba(15, 8, 35, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.dark .glass-strong {
+  background: rgba(15, 8, 35, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* ── Gradient text: Purple → Violet → Cyan (matching Mentora logo) ── */
+.gradient-text {
+  background: linear-gradient(135deg, oklch(0.42 0.28 280), oklch(0.50 0.24 260), oklch(0.55 0.22 300), oklch(0.60 0.18 200));
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: gradient-shift 4s ease infinite;
+}
+
+/* ── Premium button glow ── */
+.btn-glow {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-glow::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  background: linear-gradient(135deg, oklch(0.42 0.28 280), oklch(0.55 0.22 300), oklch(0.42 0.28 280));
+  background-size: 200% auto;
+  animation: gradient-shift 3s ease infinite;
+  border-radius: inherit;
+  z-index: -1;
+  filter: blur(8px);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.btn-glow:hover::after {
+  opacity: 0.6;
+}
+
+/* ── Animated gradient border ── */
+.gradient-border {
+  position: relative;
+  background: var(--card);
+  border-radius: var(--radius);
+}
+
+.gradient-border::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: linear-gradient(135deg, oklch(0.42 0.28 280), oklch(0.55 0.24 300), oklch(0.58 0.19 200), oklch(0.42 0.28 280));
+  background-size: 300% auto;
+  animation: gradient-shift 6s ease infinite;
+  z-index: -1;
+}
+
+/* ── Smooth scrollbar ── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: oklch(0.42 0.05 280);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.42 0.12 280);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: oklch(0.35 0.05 280);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.42 0.10 280);
+}
+
+/* ── Selection color ── */
+::selection {
+  background: oklch(0.42 0.28 280 / 0.3);
+  color: inherit;
+}
+
+/* ── Auth page styles ── */
+.auth-gradient-bg {
+  background: linear-gradient(135deg, oklch(0.09 0.06 280), oklch(0.12 0.07 260), oklch(0.10 0.05 200));
+}
+
+.auth-card-glow {
+  box-shadow: 0 0 40px oklch(0.42 0.28 280 / 0.15), 0 0 80px oklch(0.50 0.24 260 / 0.08), 0 25px 50px rgba(0, 0, 30, 0.3);
+}
+
+.input-glow:focus {
+  box-shadow: 0 0 0 2px oklch(0.42 0.28 280 / 0.15), 0 0 15px oklch(0.42 0.28 280 / 0.1);
+}
+
+/* ── Aurora blob animation ── */
+.aurora-blob {
+  background: linear-gradient(135deg, oklch(0.42 0.28 280), oklch(0.55 0.24 300), oklch(0.58 0.19 200), oklch(0.63 0.24 330));
+  background-size: 400% 400%;
+  animation: aurora 15s ease infinite, morph 8s ease-in-out infinite;
+}
+
+/* ── Disable zoom but KEEP scrolling ── */
+html {
+  touch-action: manipulation; /* allows scroll & tap, blocks pinch-zoom */
+  -ms-content-zooming: none;
+}
+
+body {
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  -moz-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Block Ctrl+scroll zoom on desktop */
+@media (pointer: fine) {
+  body {
+    -moz-user-select: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  /* Re-enable select for input/textarea so users can type */
+  input, textarea, [contenteditable="true"] {
+    -moz-user-select: text;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
+
+/* ── Mentora Markdown — Claude AI–style output formatting ── */
+.mentora-markdown {
+  line-height: 1.75;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+/* Proper spacing between blocks */
+.mentora-markdown > *:first-child {
+  margin-top: 0 !important;
+}
+.mentora-markdown > *:last-child {
+  margin-bottom: 0 !important;
+}
+
+/* List items — proper nested bullet styles */
+.mentora-markdown ul {
+  list-style: none;
+  padding-left: 0;
+}
+.mentora-markdown ol {
+  padding-left: 1.25rem;
+}
+.mentora-markdown ul ul {
+  margin-top: 0.25rem;
+  margin-left: 0.5rem;
+}
+.mentora-markdown ol ol {
+  margin-top: 0.25rem;
+  margin-left: 0.5rem;
+}
+.mentora-markdown li > ul,
+.mentora-markdown li > ol {
+  margin-bottom: 0.25rem;
+}
+
+/* Code block syntax-like colors for dark bg */
+.mentora-markdown pre code .keyword { color: #c792ea; }
+.mentora-markdown pre code .string { color: #c3e88d; }
+.mentora-markdown pre code .comment { color: #546e7a; }
+.mentora-markdown pre code .number { color: #f78c6c; }
+.mentora-markdown pre code .function { color: #82aaff; }
+
+/* Blockquote paragraphs */
+.mentora-markdown blockquote p {
+  margin-bottom: 0.25rem;
+}
+.mentora-markdown blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+/* Highlight marker — e.g., ==highlighted text== */
+.mentora-markdown mark {
+  background: linear-gradient(120deg, oklch(0.82 0.15 280 / 0.25), oklch(0.82 0.15 300 / 0.25));
+  padding: 0.1em 0.3em;
+  border-radius: 3px;
+  color: inherit;
+}
+
+/* Key point indicator — bold text in assistant messages gets subtle highlight */
+.mentora-markdown strong {
+  color: var(--foreground);
+  font-weight: 650;
+}
+
+/* Smooth appearance animation */
+.mentora-markdown {
+  animation: markdown-fade-in 0.3s ease-out;
+}
+
+@keyframes markdown-fade-in {
+  from { opacity: 0.7; }
+  to { opacity: 1; }
+}
+
+/* ── Mobile-friendly improvements ── */
+@media (max-width: 768px) {
+  /* Better tap targets */
+  button, a, [role="button"] {
+    min-height: 36px;
+    min-width: 36px;
+  }
+
+  /* Safe area padding for notched phones */
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .safe-top {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+}

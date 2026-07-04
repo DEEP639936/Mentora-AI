@@ -1,0 +1,66 @@
+# Dependencies
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Environment
+.env
+.env.local
+.env.production
+.env*.local
+
+# Build
+.next/
+out/
+
+# Python
+*.egg-info/
+dist/
+build/
+
+# Data
+backend/data/
+*.db
+*.db-journal
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+server.log
+npm-debug.log*
+
+# Platform specific
+.z-ai-config
+skills/
+
+# Prisma
+prisma/migrations/
+
+# Vercel
+.vercel
+
+# Testing
+coverage/
+
+# Misc
+*.tsbuildinfo
+next-env.d.ts
+
+# Duplicate frontend build (use root /src instead)
+frontend/
+
+# Temp tool output
+tool-results/
+
+# Worklog
+worklog.md
+upload/
