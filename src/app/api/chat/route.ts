@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { chatCompletion } from '@/lib/ai-client';
 import { CHAT_SYSTEM_PROMPTS, getLanguageInstruction } from '@/lib/prompts';
 import { handleCors, corsJson } from '@/lib/cors';
+import { isPythonBackendAvailable, pythonChat } from '@/lib/python-backend';
 
 export async function POST(req: NextRequest) {
   const corsResponse = handleCors(req);
@@ -9,12 +10,28 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { message, mode = 'default', language = 'en', history = [], image } = body;
+    const { message, mode = 'default', language = 'en', history = [], image, documentContext } = body;
 
     if (!message && !image) {
       return corsJson({ error: 'Message or image is required' }, 400);
     }
 
+    // ── Try Python backend (RAG + NLP + DL) first ──
+    const pythonAvailable = await isPythonBackendAvailable();
+    if (pythonAvailable && !image) {
+      try {
+        const result = await pythonChat(message, {
+          useRag: !!documentContext,
+          documentContext,
+        });
+        console.log('[Chat API] ✅ Used Python backend (RAG + NLP + DL)');
+        return corsJson({ response: result.response });
+      } catch (pythonError: any) {
+        console.warn('[Chat API] Python backend failed, falling back to direct AI:', pythonError.message);
+      }
+    }
+
+    // ── Fallback: Direct AI API call ──
     const systemPrompt = image
       ? 'You are Mentora AI, an intelligent study assistant with vision capabilities. Analyze the provided image carefully and describe what you see. If it contains educational content (diagrams, equations, text, charts), explain them in detail. Help students understand the visual content thoroughly.'
       : (CHAT_SYSTEM_PROMPTS[mode] || CHAT_SYSTEM_PROMPTS.default);
@@ -57,10 +74,10 @@ export async function POST(req: NextRequest) {
     return corsJson({ response });
   } catch (error: any) {
     console.error('[Chat API] Error:', error.message);
-    
+
     const errorMessage = error.message || 'Failed to generate response';
     const statusCode = errorMessage.includes('not available') ? 503 : 500;
-    
+
     return corsJson({ error: errorMessage }, statusCode);
   }
 }

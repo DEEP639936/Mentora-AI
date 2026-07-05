@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { chatCompletion } from '@/lib/ai-client';
 import { MINDMAP_PROMPT, getLanguageInstruction } from '@/lib/prompts';
 import { handleCors, corsJson } from '@/lib/cors';
+import { isPythonBackendAvailable, pythonMindmap } from '@/lib/python-backend';
 
 export async function OPTIONS(req: NextRequest) {
   return handleCors(req) || new NextResponse(null, { status: 204 });
@@ -19,6 +20,35 @@ export async function POST(req: NextRequest) {
       return corsJson({ error: 'Topic is required' }, 400);
     }
 
+    // ── Try Python backend (NLP concept extraction + DL clustering) first ──
+    const pythonAvailable = await isPythonBackendAvailable();
+    if (pythonAvailable && sourceText.trim()) {
+      try {
+        const result = await pythonMindmap(sourceText, {
+          maxNodes: 15,
+        });
+        console.log('[MindMap API] ✅ Used Python backend (NLP concepts + DL clustering)');
+        // Transform Python backend format to frontend format
+        const mindMapData = {
+          root: result.mindmap.topic,
+          children: (result.mindmap.children || []).map((child) => ({
+            label: child.topic,
+            children: (child.children || []).map((sub) => ({
+              label: sub.topic,
+              children: (sub.children || []).map((leaf) => ({
+                label: leaf.topic,
+                children: [],
+              })),
+            })),
+          })),
+        };
+        return corsJson(mindMapData);
+      } catch (pythonError: any) {
+        console.warn('[MindMap API] Python backend failed, falling back to direct AI:', pythonError.message);
+      }
+    }
+
+    // ── Fallback: Direct AI API call ──
     const langInstruction = getLanguageInstruction(language);
     const sourceInstruction = sourceText.trim()
       ? `\n\nBase the mind map on this source material:\n${sourceText}`

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { chatCompletion } from '@/lib/ai-client';
 import { CODE_EXPLAIN_PROMPT, getLanguageInstruction } from '@/lib/prompts';
 import { handleCors, corsJson } from '@/lib/cors';
+import { isPythonBackendAvailable, pythonCodeExplain } from '@/lib/python-backend';
 
 export async function OPTIONS(req: NextRequest) {
   return handleCors(req) || new NextResponse(null, { status: 204 });
@@ -19,6 +20,28 @@ export async function POST(req: NextRequest) {
       return corsJson({ error: 'Input is required' }, 400);
     }
 
+    // ── Try Python backend (NLP keyword extraction) first ──
+    const pythonAvailable = await isPythonBackendAvailable();
+    if (pythonAvailable && mode === 'explain') {
+      try {
+        const result = await pythonCodeExplain(input, {
+          language: programmingLanguage,
+          detailLevel: 'detailed',
+        });
+        console.log('[Code Explain API] ✅ Used Python backend (NLP keyword extraction)');
+        return corsJson({
+          code: input,
+          lineByLine: [],
+          overallSummary: result.explanation,
+          realWorldAnalogy: '',
+          keyConcepts: result.key_concepts,
+        });
+      } catch (pythonError: any) {
+        console.warn('[Code Explain API] Python backend failed, falling back to direct AI:', pythonError.message);
+      }
+    }
+
+    // ── Fallback: Direct AI API call ──
     const langInstruction = getLanguageInstruction(language);
     const modeInstruction = mode === 'generate'
       ? `Generate working ${programmingLanguage} code for: ${input}`

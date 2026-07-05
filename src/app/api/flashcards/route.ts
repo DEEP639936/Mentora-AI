@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { chatCompletion } from '@/lib/ai-client';
 import { FLASHCARD_PROMPT, getLanguageInstruction } from '@/lib/prompts';
 import { handleCors, corsJson } from '@/lib/cors';
+import { isPythonBackendAvailable, pythonFlashcards } from '@/lib/python-backend';
 
 export async function OPTIONS(req: NextRequest) {
   return handleCors(req) || new NextResponse(null, { status: 204 });
@@ -19,6 +20,29 @@ export async function POST(req: NextRequest) {
       return corsJson({ error: 'Topic is required' }, 400);
     }
 
+    // ── Try Python backend (NLP concept extraction + DL difficulty assessment) first ──
+    const pythonAvailable = await isPythonBackendAvailable();
+    if (pythonAvailable && sourceText.trim()) {
+      try {
+        const result = await pythonFlashcards(sourceText, {
+          numCards: count,
+          difficulty: 'mixed',
+        });
+        console.log('[Flashcards API] ✅ Used Python backend (NLP concepts + DL difficulty)');
+        // Transform Python backend format to frontend format
+        const flashcardData = {
+          cards: result.flashcards.map((card) => ({
+            front: card.front,
+            back: card.back,
+          })),
+        };
+        return corsJson(flashcardData);
+      } catch (pythonError: any) {
+        console.warn('[Flashcards API] Python backend failed, falling back to direct AI:', pythonError.message);
+      }
+    }
+
+    // ── Fallback: Direct AI API call ──
     const langInstruction = getLanguageInstruction(language);
     const sourceInstruction = sourceText.trim()
       ? `\n\nBase the flashcards on this source material:\n${sourceText}`

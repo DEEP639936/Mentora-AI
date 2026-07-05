@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { chatCompletion } from '@/lib/ai-client';
 import { MCQ_PROMPT, getLanguageInstruction } from '@/lib/prompts';
 import { handleCors, corsJson } from '@/lib/cors';
+import { isPythonBackendAvailable, pythonMCQ } from '@/lib/python-backend';
 
 export async function OPTIONS(req: NextRequest) {
   return handleCors(req) || new NextResponse(null, { status: 204 });
@@ -19,6 +20,31 @@ export async function POST(req: NextRequest) {
       return corsJson({ error: 'Topic is required' }, 400);
     }
 
+    // ── Try Python backend (NLP concept extraction + DL difficulty) first ──
+    const pythonAvailable = await isPythonBackendAvailable();
+    if (pythonAvailable && sourceText.trim()) {
+      try {
+        const result = await pythonMCQ(sourceText, {
+          numQuestions: questionCount,
+          difficulty: difficulty as 'easy' | 'medium' | 'hard',
+        });
+        console.log('[MCQ API] ✅ Used Python backend (NLP concept extraction + DL difficulty)');
+        // Transform Python backend format to frontend format
+        const questions = {
+          questions: result.questions.map((q, idx) => ({
+            question: q.question,
+            options: q.options,
+            correctIndex: q.options.findIndex((opt: string) => opt.startsWith(q.correct + ')')),
+            explanation: q.explanation,
+          })),
+        };
+        return corsJson(questions);
+      } catch (pythonError: any) {
+        console.warn('[MCQ API] Python backend failed, falling back to direct AI:', pythonError.message);
+      }
+    }
+
+    // ── Fallback: Direct AI API call ──
     const langInstruction = getLanguageInstruction(language);
     const difficultyInstruction = `Difficulty level: ${difficulty}. ${difficulty === 'easy' ? 'Use straightforward questions with obvious distractors.' : difficulty === 'hard' ? 'Use complex questions requiring deep understanding and subtle distinctions.' : 'Use moderate difficulty with plausible distractors.'}`;
 

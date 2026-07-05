@@ -3,6 +3,7 @@ import { chatCompletion } from '@/lib/ai-client';
 import { SUMMARIZE_PROMPT, getLanguageInstruction } from '@/lib/prompts';
 import { countWords } from '@/lib/utils';
 import { handleCors, corsJson } from '@/lib/cors';
+import { isPythonBackendAvailable, pythonSummarize } from '@/lib/python-backend';
 
 export async function OPTIONS(req: NextRequest) {
   return handleCors(req) || new NextResponse(null, { status: 204 });
@@ -32,7 +33,6 @@ export async function PUT(req: NextRequest) {
     let extractedText = '';
 
     if (fileType === 'pdf') {
-      // pdf-parse v1 uses a simple function: pdfParse(buffer) → { text, numpages, ... }
       const pdfParse = require('pdf-parse');
       const pdfResult = await pdfParse(buffer);
       extractedText = pdfResult.text || '';
@@ -74,6 +74,34 @@ export async function POST(req: NextRequest) {
       return corsJson({ error: 'Text or URL is required' }, 400);
     }
 
+    // ── Try Python backend (NLP + RAG) first ──
+    const pythonAvailable = await isPythonBackendAvailable();
+    if (pythonAvailable && text.trim()) {
+      try {
+        // Map depth to Python backend style
+        const styleMap: Record<string, 'bullet_points' | 'paragraph' | 'study_notes' | 'cornell'> = {
+          'brief': 'paragraph',
+          'bullet-points': 'bullet_points',
+          'detailed': 'study_notes',
+        };
+        const result = await pythonSummarize(text, {
+          style: styleMap[depth] || 'bullet_points',
+          useRag: false,
+        });
+        console.log('[Summarize API] ✅ Used Python backend (NLP extractive + abstractive)');
+        return corsJson({
+          summary: result.summary,
+          keyTakeaways: result.keywords?.slice(0, 5) || [],
+          originalWordCount: result.analysis?.basic_stats?.word_count || countWords(text),
+          summaryWordCount: countWords(result.summary),
+          nlpAnalysis: result.analysis, // Extra NLP data from Python backend
+        });
+      } catch (pythonError: any) {
+        console.warn('[Summarize API] Python backend failed, falling back to direct AI:', pythonError.message);
+      }
+    }
+
+    // ── Fallback: Direct AI API call ──
     const langInstruction = getLanguageInstruction(language);
     const depthInstruction = depth === 'brief'
       ? 'Create a brief summary (2-3 paragraphs).'

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { chatCompletion } from '@/lib/ai-client';
 import { STUDY_PLANNER_PROMPT, getLanguageInstruction } from '@/lib/prompts';
 import { handleCors, corsJson } from '@/lib/cors';
+import { isPythonBackendAvailable, pythonStudyPlanner } from '@/lib/python-backend';
 
 export async function OPTIONS(req: NextRequest) {
   return handleCors(req) || new NextResponse(null, { status: 204 });
@@ -27,6 +28,29 @@ export async function POST(req: NextRequest) {
       return corsJson({ error: 'Daily study hours must be at least 1' }, 400);
     }
 
+    // ── Try Python backend (NLP topic extraction + DL clustering) first ──
+    const pythonAvailable = await isPythonBackendAvailable();
+    if (pythonAvailable) {
+      try {
+        const topicsStr = topics?.trim() || subject;
+        const examDateObj = new Date(examDate);
+        const todayObj = new Date();
+        const diffDays = Math.max(1, Math.ceil((examDateObj.getTime() - todayObj.getTime()) / (1000 * 60 * 60 * 24)));
+
+        const result = await pythonStudyPlanner(topicsStr, {
+          days: Math.min(diffDays, 30),
+          hoursPerDay: dailyHours,
+          difficulty: 'medium',
+          learningStyle: 'balanced',
+        });
+        console.log('[Study Planner API] ✅ Used Python backend (NLP topic extraction + DL clustering)');
+        return corsJson(result.plan);
+      } catch (pythonError: any) {
+        console.warn('[Study Planner API] Python backend failed, falling back to direct AI:', pythonError.message);
+      }
+    }
+
+    // ── Fallback: Direct AI API call ──
     const langInstruction = getLanguageInstruction(language);
     const today = new Date().toISOString().split('T')[0];
 
