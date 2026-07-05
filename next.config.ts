@@ -5,7 +5,6 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: true,
   },
   reactStrictMode: false,
-  output: 'standalone',
   // CORS headers for all API routes — allows access from any device/browser
   async headers() {
     return [
