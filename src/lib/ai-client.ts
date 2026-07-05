@@ -8,10 +8,13 @@
 //
 // MULTIPLE API KEYS: Separate with commas in OPENAI_API_KEY
 //
-// On space-z.ai platform: the dev.sh script reads /etc/.z-ai-config and
-//   exports ZAI_BASE_URL, ZAI_API_KEY, ZAI_CHAT_ID, ZAI_USER_ID, ZAI_TOKEN
-//   as environment variables. This client uses those to call the platform API.
-// On Vercel/GitHub: uses OPENAI_API_KEY + OPENAI_BASE_URL
+// Backend priority (for local development):
+//   1. OPENAI_API_KEY (your own key) — ALWAYS preferred for local dev
+//   2. z-ai Platform config — ONLY used when on space-z.ai platform
+//      (detected by /etc/.z-ai-config file existing with a valid token)
+//
+// This ensures that running locally with your own API key always works,
+// while the platform seamlessly uses the internal z-ai API when deployed.
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -93,8 +96,8 @@ interface ZaiConfig {
 
 function loadZaiConfig(): ZaiConfig | null {
   // ── Priority 1: Read from config file directly ──
-  // This is the most reliable method in production (Next.js may not pass
-  // env vars from .env to API routes at runtime in all configurations)
+  // This file only exists on the space-z.ai platform.
+  // It's the most reliable signal that we're running on the platform.
   try {
     if (typeof require !== 'undefined') {
       const fsModule = require('fs');
@@ -102,13 +105,15 @@ function loadZaiConfig(): ZaiConfig | null {
       if (fsModule.existsSync(configPath)) {
         const raw = fsModule.readFileSync(configPath, 'utf-8');
         const cfg = JSON.parse(raw);
-        if (cfg.baseUrl && cfg.apiKey) {
+        // Only use z-ai platform if there's a valid token — this distinguishes
+        // the real platform from a local .env that just has ZAI_BASE_URL set
+        if (cfg.baseUrl && cfg.apiKey && cfg.token) {
           return {
             baseUrl: cfg.baseUrl,
             apiKey: cfg.apiKey,
             chatId: cfg.chatId || undefined,
             userId: cfg.userId || undefined,
-            token: cfg.token || undefined,
+            token: cfg.token,
           };
         }
       }
@@ -116,16 +121,20 @@ function loadZaiConfig(): ZaiConfig | null {
   } catch { /* config file not available */ }
 
   // ── Priority 2: Read from environment variables ──
+  // Only use z-ai env vars if we have ALL of: baseUrl, apiKey, AND token
+  // A token is required — without it, these are just placeholder values
+  // from the .env.example that won't work for authentication
   const baseUrl = process.env.ZAI_BASE_URL || '';
   const apiKey = process.env.ZAI_API_KEY || '';
+  const token = process.env.ZAI_TOKEN || '';
 
-  if (baseUrl && apiKey) {
+  if (baseUrl && apiKey && token && token.length > 20) {
     return {
       baseUrl,
       apiKey,
       chatId: process.env.ZAI_CHAT_ID || undefined,
       userId: process.env.ZAI_USER_ID || undefined,
-      token: process.env.ZAI_TOKEN || undefined,
+      token,
     };
   }
 
@@ -146,16 +155,12 @@ function getBackend(): AIBackend {
 }
 
 function detectBackend(): AIBackend {
-  const rawKey = process.env.OPENAI_API_KEY || '';
+  const rawKey = (process.env.OPENAI_API_KEY || '').trim();
 
-  // First, try the z-ai platform config (most reliable on space-z.ai)
-  const zaiCfg = loadZaiConfig();
-  if (zaiCfg) {
-    console.log(`[AI Client] Using z-ai platform backend → ${zaiCfg.baseUrl} (hasToken: ${!!zaiCfg.token})`);
-    return 'zai-platform';
-  }
-
-  if (rawKey.trim() !== '') {
+  // ── PRIORITY 1: OPENAI_API_KEY always wins ──
+  // For local development, users set their own API key.
+  // This must be checked FIRST so local dev always works.
+  if (rawKey !== '' && rawKey !== 'nvapi-your-key-here' && rawKey !== 'gsk_your-key-here' && rawKey !== 'sk-your-openai-key-here') {
     keyRotator = new ApiKeyRotator(rawKey);
     const model = process.env.OPENAI_MODEL || 'deepseek-ai/deepseek-v4-pro';
     const baseUrl = resolveBaseUrl();
@@ -163,10 +168,28 @@ function detectBackend(): AIBackend {
     return 'openai-compatible';
   }
 
-  // No config available at all
-  console.log('[AI Client] No API key or z-ai config found. Set OPENAI_API_KEY environment variable.');
+  // ── PRIORITY 2: z-ai platform config (only on space-z.ai) ──
+  // Only used when there's no OPENAI_API_KEY and we're on the platform
+  const zaiCfg = loadZaiConfig();
+  if (zaiCfg) {
+    console.log(`[AI Client] Using z-ai platform backend → ${zaiCfg.baseUrl} (hasToken: ${!!zaiCfg.token})`);
+    return 'zai-platform';
+  }
+
+  // ── No config available at all ──
+  console.log('[AI Client] ⚠️ No API key found!');
+  console.log('[AI Client] For local development, set OPENAI_API_KEY in your .env file:');
+  console.log('[AI Client]   Option 1 (Free): Get key from https://build.nvidia.com → search "deepseek-v4-pro"');
+  console.log('[AI Client]   Option 2 (Free): Get key from https://console.groq.com');
+  console.log('[AI Client]   Then add to .env: OPENAI_API_KEY=your-key-here');
   keyRotator = new ApiKeyRotator('missing');
   return 'openai-compatible';
+}
+
+// ─── Reset backend detection (for hot-reloading env changes) ─────────────────
+
+function resetBackend(): void {
+  _backend = null;
 }
 
 // ─── Base URL Resolution (OpenAI-compatible only) ────────────────────────────
@@ -188,6 +211,16 @@ function resolveBaseUrl(): string {
 async function openaiCompatibleChatCompletion({ messages, temperature = 0.7, maxTokens = 4096, system }: AIRequestOptions): Promise<string> {
   const model = process.env.OPENAI_MODEL || 'deepseek-ai/deepseek-v4-pro';
   const baseUrl = resolveBaseUrl();
+
+  if (!keyRotator.hasKeys || keyRotator.getCurrent() === 'missing') {
+    throw new Error(
+      'No API key configured. Please set OPENAI_API_KEY in your .env file.\n' +
+      'Free options:\n' +
+      '  • Nvidia: https://build.nvidia.com → Get API Key → set OPENAI_API_KEY=nvapi-xxx\n' +
+      '  • Groq:   https://console.groq.com  → Get API Key → set OPENAI_API_KEY=gsk-xxx\n' +
+      'See .env.example for full setup instructions.'
+    );
+  }
 
   const apiMessages: Array<{ role: string; content: string | Array<{ type: 'text' | 'image_url'; text?: string; image_url?: { url: string } }> }> = [];
   if (system) apiMessages.push({ role: 'system', content: system });
@@ -282,6 +315,20 @@ async function zaiPlatformChatCompletion({ messages, temperature = 0.7, maxToken
   if (!response.ok) {
     const errorText = await response.text();
     console.error(`[AI Client → z-ai Platform] API error ${response.status}:`, errorText.substring(0, 300));
+
+    // If z-ai platform returns 401, try falling back to OPENAI_API_KEY if available
+    if (response.status === 401) {
+      const rawKey = (process.env.OPENAI_API_KEY || '').trim();
+      if (rawKey && rawKey !== 'missing') {
+        console.warn('[AI Client] z-ai platform auth failed (401). Falling back to OPENAI_API_KEY...');
+        resetBackend(); // Reset so next call re-detects
+        // Temporarily force openai-compatible
+        _backend = 'openai-compatible';
+        keyRotator = new ApiKeyRotator(rawKey);
+        return openaiCompatibleChatCompletion({ messages, temperature, maxTokens, system });
+      }
+    }
+
     throw new Error(`z-ai Platform API error (${response.status}): ${errorText.substring(0, 200)}`);
   }
 
@@ -311,5 +358,6 @@ export function getAIBackend(): { name: string; isAvailable: boolean; keyCount?:
   }
   const baseUrl = resolveBaseUrl();
   const model = process.env.OPENAI_MODEL || 'deepseek-ai/deepseek-v4-pro';
-  return { name: `OpenAI-compatible (${baseUrl}, model: ${model})`, isAvailable: true, keyCount: keyRotator.count };
+  const hasValidKey = keyRotator.hasKeys && keyRotator.getCurrent() !== 'missing';
+  return { name: `OpenAI-compatible (${baseUrl}, model: ${model})`, isAvailable: hasValidKey, keyCount: keyRotator.count };
 }
