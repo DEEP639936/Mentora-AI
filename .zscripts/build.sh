@@ -32,6 +32,11 @@ if [ -f "/etc/.z-ai-config" ]; then
   echo "[BUILD] z-ai config loaded"
 fi
 
+# ── Clear Turbopack cache to prevent "sandbox is inactive" errors ──────────
+echo "[BUILD] Clearing .next cache..."
+rm -rf .next
+echo "[BUILD] Cache cleared"
+
 # ── Install dependencies ──────────────────────────────────────────────────────
 echo "[BUILD] Installing dependencies..."
 if command -v bun &>/dev/null; then

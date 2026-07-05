@@ -7,6 +7,13 @@ echo "[DEV] Starting Mentora AI..."
 
 cd /home/z/my-project
 
+# ── Clear Turbopack cache to prevent "sandbox is inactive" errors ──────────
+# This is CRITICAL: Turbopack's cache can become corrupted, causing
+# the dreaded "sandbox is inactive" error on the publish URL.
+echo "[DEV] Clearing .next cache..."
+rm -rf .next
+echo "[DEV] Cache cleared"
+
 # Kill any existing processes on ports 3000 and 8000
 for PORT in 3000 8000; do
   if command -v lsof &>/dev/null; then
@@ -23,16 +30,58 @@ for PORT in 3000 8000; do
 done
 
 # ── Read z-ai platform config and export as env vars ────────────────────────
+# IMPORTANT: The platform's /start.sh overwrites /etc/.z-ai-config with a
+# minimal version (no token, chatId, userId). We need to enrich it by getting
+# the full config from the ZAI control service on port 12600.
+echo "[DEV] Loading z-ai platform config..."
+
 if [ -f "/etc/.z-ai-config" ]; then
-  echo "[DEV] Loading z-ai platform config..."
   export ZAI_BASE_URL=$(node -e "const c=JSON.parse(require('fs').readFileSync('/etc/.z-ai-config','utf-8'));process.stdout.write(c.baseUrl||'')")
   export ZAI_API_KEY=$(node -e "const c=JSON.parse(require('fs').readFileSync('/etc/.z-ai-config','utf-8'));process.stdout.write(c.apiKey||'')")
   export ZAI_CHAT_ID=$(node -e "const c=JSON.parse(require('fs').readFileSync('/etc/.z-ai-config','utf-8'));process.stdout.write(c.chatId||'')")
   export ZAI_USER_ID=$(node -e "const c=JSON.parse(require('fs').readFileSync('/etc/.z-ai-config','utf-8'));process.stdout.write(c.userId||'')")
   export ZAI_TOKEN=$(node -e "const c=JSON.parse(require('fs').readFileSync('/etc/.z-ai-config','utf-8'));process.stdout.write(c.token||'')")
-  echo "[DEV] z-ai config loaded: baseUrl=$ZAI_BASE_URL chatId=$ZAI_CHAT_ID"
-else
-  echo "[DEV] No z-ai config found at /etc/.z-ai-config"
+  echo "[DEV] z-ai config from file: baseUrl=$ZAI_BASE_URL hasToken=$([ -n \"$ZAI_TOKEN\" ] && echo 'yes' || echo 'no')"
+fi
+
+# If token is missing, try to get it from the ZAI control service API
+if [ -z "$ZAI_TOKEN" ]; then
+  echo "[DEV] Token missing from config. Trying ZAI control service..."
+  for attempt in $(seq 1 10); do
+    if curl -s --connect-timeout 2 --max-time 5 http://localhost:12600/health > /dev/null 2>&1; then
+      echo "[DEV] ZAI control service is available, getting config..."
+      # Get the full config from the control service
+      CONFIG_JSON=$(curl -s http://localhost:12600/config 2>/dev/null || echo '{}')
+      if [ -n "$CONFIG_JSON" ] && [ "$CONFIG_JSON" != "{}" ]; then
+        export ZAI_BASE_URL=$(echo "$CONFIG_JSON" | node -e "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>{try{const c=JSON.parse(d);process.stdout.write(c.baseUrl||'')}catch{process.stdout.write('')}})" 2>/dev/null)
+        export ZAI_API_KEY=$(echo "$CONFIG_JSON" | node -e "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>{try{const c=JSON.parse(d);process.stdout.write(c.apiKey||'')}catch{process.stdout.write('')}})" 2>/dev/null)
+        export ZAI_CHAT_ID=$(echo "$CONFIG_JSON" | node -e "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>{try{const c=JSON.parse(d);process.stdout.write(c.chatId||'')}catch{process.stdout.write('')}})" 2>/dev/null)
+        export ZAI_USER_ID=$(echo "$CONFIG_JSON" | node -e "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>{try{const c=JSON.parse(d);process.stdout.write(c.userId||'')}catch{process.stdout.write('')}})" 2>/dev/null)
+        export ZAI_TOKEN=$(echo "$CONFIG_JSON" | node -e "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>{try{const c=JSON.parse(d);process.stdout.write(c.token||'')}catch{process.stdout.write('')}})" 2>/dev/null)
+        
+        # Update the config file with the full config
+        echo "$CONFIG_JSON" > /etc/.z-ai-config 2>/dev/null || true
+        
+        echo "[DEV] Config enriched from ZAI service: hasToken=$([ -n \"$ZAI_TOKEN\" ] && echo 'yes' || echo 'no')"
+        break
+      fi
+    fi
+    echo "[DEV] ZAI service not ready yet, waiting (attempt $attempt/10)..."
+    sleep 2
+  done
+fi
+
+# Also write the full config to .env for Next.js to read at runtime
+if [ -n "$ZAI_BASE_URL" ]; then
+  cat > /home/z/my-project/.env << EOF
+ZAI_BASE_URL=$ZAI_BASE_URL
+ZAI_API_KEY=$ZAI_API_KEY
+ZAI_CHAT_ID=$ZAI_CHAT_ID
+ZAI_USER_ID=$ZAI_USER_ID
+ZAI_TOKEN=$ZAI_TOKEN
+PYTHON_BACKEND_URL=http://localhost:8000
+EOF
+  echo "[DEV] .env file created with z-ai config"
 fi
 
 # ── Start Python Backend (FastAPI + RAG + NLP + DL) ────────────────────────
