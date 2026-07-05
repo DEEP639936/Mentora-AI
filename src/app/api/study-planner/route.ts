@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { chatCompletion } from '@/lib/ai-client';
 import { STUDY_PLANNER_PROMPT, getLanguageInstruction } from '@/lib/prompts';
 import { handleCors, corsJson } from '@/lib/cors';
-import { isPythonBackendAvailable, pythonStudyPlanner } from '@/lib/python-backend';
+import { isPythonBackendAvailable, pythonStudyPlanner, resetPythonBackendCache } from '@/lib/python-backend';
 
 export async function OPTIONS(req: NextRequest) {
   return handleCors(req) || new NextResponse(null, { status: 204 });
@@ -47,6 +47,7 @@ export async function POST(req: NextRequest) {
         return corsJson(result.plan);
       } catch (pythonError: any) {
         console.warn('[Study Planner API] Python backend failed, falling back to direct AI:', pythonError.message);
+        resetPythonBackendCache();
       }
     }
 

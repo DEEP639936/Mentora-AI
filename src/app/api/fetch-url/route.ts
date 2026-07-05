@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { chatCompletion } from '@/lib/ai-client';
 import { URL_FETCH_PROMPT, getLanguageInstruction } from '@/lib/prompts';
 import { handleCors, corsJson } from '@/lib/cors';
-import { isPythonBackendAvailable, pythonURLFetch } from '@/lib/python-backend';
+import { isPythonBackendAvailable, pythonURLFetch, resetPythonBackendCache } from '@/lib/python-backend';
 
 export async function OPTIONS(req: NextRequest) {
   return handleCors(req) || new NextResponse(null, { status: 204 });
@@ -40,6 +40,7 @@ export async function POST(req: NextRequest) {
         return corsJson({ response });
       } catch (pythonError: any) {
         console.warn('[URL Fetch API] Python backend failed, falling back to direct AI:', pythonError.message);
+        resetPythonBackendCache();
       }
     }
 

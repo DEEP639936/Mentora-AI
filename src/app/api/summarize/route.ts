@@ -3,7 +3,7 @@ import { chatCompletion } from '@/lib/ai-client';
 import { SUMMARIZE_PROMPT, getLanguageInstruction } from '@/lib/prompts';
 import { countWords } from '@/lib/utils';
 import { handleCors, corsJson } from '@/lib/cors';
-import { isPythonBackendAvailable, pythonSummarize } from '@/lib/python-backend';
+import { isPythonBackendAvailable, pythonSummarize, resetPythonBackendCache } from '@/lib/python-backend';
 
 export async function OPTIONS(req: NextRequest) {
   return handleCors(req) || new NextResponse(null, { status: 204 });
@@ -98,6 +98,7 @@ export async function POST(req: NextRequest) {
         });
       } catch (pythonError: any) {
         console.warn('[Summarize API] Python backend failed, falling back to direct AI:', pythonError.message);
+        resetPythonBackendCache();
       }
     }
 

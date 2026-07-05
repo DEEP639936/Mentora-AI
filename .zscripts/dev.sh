@@ -117,12 +117,12 @@ if [ -d "backend" ] && [ -f "backend/main.py" ]; then
       cp .env backend/.env 2>/dev/null || true
     fi
 
-    # Start Python backend in background
+    # Start Python backend in background (from backend directory)
     echo "[DEV] Starting Python backend on port 8000..."
     echo "[DEV]   RAG: LangChain + ChromaDB"
     echo "[DEV]   NLP: spaCy (NER, POS, dependency parsing)"
     echo "[DEV]   DL:  sentence-transformers (semantic embeddings)"
-    python -m uvicorn main:app --host 0.0.0.0 --port 8000 &
+    (cd backend && python -m uvicorn main:app --host 0.0.0.0 --port 8000) &
     PYTHON_PID=$!
     PYTHON_STARTED=true
 

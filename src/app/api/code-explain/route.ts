@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { chatCompletion } from '@/lib/ai-client';
 import { CODE_EXPLAIN_PROMPT, getLanguageInstruction } from '@/lib/prompts';
 import { handleCors, corsJson } from '@/lib/cors';
-import { isPythonBackendAvailable, pythonCodeExplain } from '@/lib/python-backend';
+import { isPythonBackendAvailable, pythonCodeExplain, resetPythonBackendCache } from '@/lib/python-backend';
 
 export async function OPTIONS(req: NextRequest) {
   return handleCors(req) || new NextResponse(null, { status: 204 });
@@ -38,6 +38,7 @@ export async function POST(req: NextRequest) {
         });
       } catch (pythonError: any) {
         console.warn('[Code Explain API] Python backend failed, falling back to direct AI:', pythonError.message);
+        resetPythonBackendCache();
       }
     }
 

@@ -18,7 +18,7 @@ const PYTHON_BACKEND_URL = process.env.PYTHON_BACKEND_URL || 'http://localhost:8
 
 let _backendAvailable: boolean | null = null;
 let _lastHealthCheck: number = 0;
-const HEALTH_CHECK_INTERVAL = 30_000; // Re-check every 30 seconds
+const HEALTH_CHECK_INTERVAL = 10_000; // Re-check every 10 seconds (faster recovery)
 
 /**
  * Check if the Python backend is available.
@@ -57,26 +57,58 @@ export async function isPythonBackendAvailable(): Promise<boolean> {
   }
 }
 
+/**
+ * Force-invalidate the health check cache.
+ * Call this when a Python backend request fails to ensure the next
+ * isPythonBackendAvailable() call re-checks instead of using stale cache.
+ */
+export function resetPythonBackendCache(): void {
+  _backendAvailable = null;
+  _lastHealthCheck = 0;
+}
+
 // ─── Generic Request Helper ────────────────────────────────────────────────────
 
 async function pythonBackendRequest<T>(
   endpoint: string,
-  body: Record<string, unknown>
+  body: Record<string, unknown>,
+  timeoutMs: number = 15_000 // 15 second timeout default
 ): Promise<T> {
   const url = `${PYTHON_BACKEND_URL}${endpoint}`;
 
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Python backend error (${response.status}): ${errorText}`);
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      // Mark backend as unavailable on 5xx errors
+      if (response.status >= 500) {
+        _backendAvailable = false;
+        _lastHealthCheck = Date.now();
+      }
+      throw new Error(`Python backend error (${response.status}): ${errorText}`);
+    }
+
+    return response.json() as Promise<T>;
+  } catch (error: any) {
+    // On timeout or connection refused, mark backend as unavailable immediately
+    if (error.name === 'AbortError' || error.code === 'ECONNREFUSED' || error.code === 'ENOTFOUND') {
+      _backendAvailable = false;
+      _lastHealthCheck = Date.now();
+      throw new Error(`Python backend unavailable: ${error.message || 'timeout'}`);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
   }
-
-  return response.json() as Promise<T>;
 }
 
 // ─── Chat (RAG-Enhanced) ──────────────────────────────────────────────────────

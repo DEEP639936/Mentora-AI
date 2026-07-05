@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { chatCompletion } from '@/lib/ai-client';
 import { CHAT_SYSTEM_PROMPTS, getLanguageInstruction } from '@/lib/prompts';
 import { handleCors, corsJson } from '@/lib/cors';
-import { isPythonBackendAvailable, pythonChat } from '@/lib/python-backend';
+import { isPythonBackendAvailable, pythonChat, resetPythonBackendCache } from '@/lib/python-backend';
 
 export async function POST(req: NextRequest) {
   const corsResponse = handleCors(req);
@@ -28,6 +28,7 @@ export async function POST(req: NextRequest) {
         return corsJson({ response: result.response });
       } catch (pythonError: any) {
         console.warn('[Chat API] Python backend failed, falling back to direct AI:', pythonError.message);
+        resetPythonBackendCache(); // Invalidate cache so next request skips Python
       }
     }
 
