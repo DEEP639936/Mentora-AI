@@ -92,7 +92,30 @@ interface ZaiConfig {
 }
 
 function loadZaiConfig(): ZaiConfig | null {
-  // Read from environment variables (set by dev.sh from /etc/.z-ai-config)
+  // ── Priority 1: Read from config file directly ──
+  // This is the most reliable method in production (Next.js may not pass
+  // env vars from .env to API routes at runtime in all configurations)
+  try {
+    if (typeof require !== 'undefined') {
+      const fsModule = require('fs');
+      const configPath = '/etc/.z-ai-config';
+      if (fsModule.existsSync(configPath)) {
+        const raw = fsModule.readFileSync(configPath, 'utf-8');
+        const cfg = JSON.parse(raw);
+        if (cfg.baseUrl && cfg.apiKey) {
+          return {
+            baseUrl: cfg.baseUrl,
+            apiKey: cfg.apiKey,
+            chatId: cfg.chatId || undefined,
+            userId: cfg.userId || undefined,
+            token: cfg.token || undefined,
+          };
+        }
+      }
+    }
+  } catch { /* config file not available */ }
+
+  // ── Priority 2: Read from environment variables ──
   const baseUrl = process.env.ZAI_BASE_URL || '';
   const apiKey = process.env.ZAI_API_KEY || '';
 
@@ -105,28 +128,6 @@ function loadZaiConfig(): ZaiConfig | null {
       token: process.env.ZAI_TOKEN || undefined,
     };
   }
-
-  // Fallback: try reading the config file directly
-  // This works in dev mode but may not work in Turbopack production builds
-  try {
-    if (typeof require !== 'undefined') {
-      const fsModule = require('fs');
-      const configPath = '/etc/.z-ai-config';
-      if (fsModule.existsSync(configPath)) {
-        const raw = fsModule.readFileSync(configPath, 'utf-8');
-        const cfg = JSON.parse(raw);
-        if (cfg.baseUrl && cfg.apiKey) {
-          return {
-            baseUrl: cfg.baseUrl,
-            apiKey: cfg.apiKey,
-            chatId: cfg.chatId,
-            userId: cfg.userId,
-            token: cfg.token,
-          };
-        }
-      }
-    }
-  } catch { /* not available in this environment */ }
 
   return null;
 }
@@ -147,6 +148,13 @@ function getBackend(): AIBackend {
 function detectBackend(): AIBackend {
   const rawKey = process.env.OPENAI_API_KEY || '';
 
+  // First, try the z-ai platform config (most reliable on space-z.ai)
+  const zaiCfg = loadZaiConfig();
+  if (zaiCfg) {
+    console.log(`[AI Client] Using z-ai platform backend → ${zaiCfg.baseUrl} (hasToken: ${!!zaiCfg.token})`);
+    return 'zai-platform';
+  }
+
   if (rawKey.trim() !== '') {
     keyRotator = new ApiKeyRotator(rawKey);
     const model = process.env.OPENAI_MODEL || 'deepseek-ai/deepseek-v4-pro';
@@ -155,14 +163,7 @@ function detectBackend(): AIBackend {
     return 'openai-compatible';
   }
 
-  // On the space-z.ai platform, use the z-ai config
-  const zaiCfg = loadZaiConfig();
-  if (zaiCfg) {
-    console.log('[AI Client] Using z-ai platform backend →', zaiCfg.baseUrl);
-    return 'zai-platform';
-  }
-
-  // No API key and no z-ai config
+  // No config available at all
   console.log('[AI Client] No API key or z-ai config found. Set OPENAI_API_KEY environment variable.');
   keyRotator = new ApiKeyRotator('missing');
   return 'openai-compatible';
@@ -265,7 +266,7 @@ async function zaiPlatformChatCompletion({ messages, temperature = 0.7, maxToken
     apiMessages.push({ role: msg.role, content });
   }
 
-  console.log(`[AI Client → z-ai Platform] ${url} | Messages: ${apiMessages.length}`);
+  console.log(`[AI Client → z-ai Platform] ${url} | Messages: ${apiMessages.length} | HasToken: ${!!cfg.token} | TokenLen: ${cfg.token?.length || 0}`);
 
   const response = await fetch(url, {
     method: 'POST',
